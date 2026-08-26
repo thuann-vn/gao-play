@@ -15,6 +15,7 @@
   --mint:     #23856A;
   --mint-bg:  #DDF3EC;
   --lemon:    #FFD645;
+  --on-lemon: #3A2C23;
   --sky:      #1E6FB8;
   --maxw:     740px;
 }
@@ -33,6 +34,7 @@
     --mint:     #6FD9BC;
     --mint-bg:  #1D3A32;
     --lemon:    #FFD645;
+    --on-lemon: #3A2C23;
     --sky:      #79BEF5;
   }
 }
@@ -117,7 +119,7 @@ a:focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; border-rad
   padding: 4px 12px;
   cursor: pointer;
 }
-.langswitch button[aria-pressed="true"] { background: var(--lemon); }
+.langswitch button[aria-pressed="true"] { background: var(--lemon); color: var(--on-lemon); }
 .langswitch button:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--shadow); }
 .langswitch button:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
 
@@ -197,7 +199,7 @@ header.page p.sub { margin: 0; color: var(--ink-soft); }
   font-family: "Baloo 2", ui-rounded, system-ui, sans-serif;
   font-size: 19px;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--on-lemon);
   background: var(--lemon);
   border: 3px solid var(--line);
   border-radius: 12px;
@@ -205,7 +207,7 @@ header.page p.sub { margin: 0; color: var(--ink-soft); }
   padding: 9px 20px;
   text-decoration: none;
 }
-.mail:hover { color: var(--ink); transform: translate(1px, 1px); box-shadow: 3px 3px 0 var(--shadow); }
+.mail:hover { color: var(--on-lemon); transform: translate(1px, 1px); box-shadow: 3px 3px 0 var(--shadow); }
 
 .tiles {
   display: grid;

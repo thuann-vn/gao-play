@@ -10,6 +10,7 @@ Repo này chỉ chứa trang web tĩnh. Mã nguồn ứng dụng nằm ở repo 
 | Giới thiệu | https://thuann-vn.github.io/gao-play/ |
 | Chính sách quyền riêng tư | https://thuann-vn.github.io/gao-play/privacy/ |
 | Hỗ trợ | https://thuann-vn.github.io/gao-play/support/ |
+| Trò chơi Bãi đỗ xe | https://thuann-vn.github.io/gao-play/games/parking/ |
 
 Hai URL cuối là hai ô **Privacy Policy URL** và **Support URL** khai trong App Store Connect.
 

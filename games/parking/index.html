@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#8CCB5E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Bãi đỗ xe — Gạo Play</title>
+<meta name="description" content="Trò chơi xếp ô tô vào bãi đỗ xe cho bé 2–5 tuổi: kéo từng chiếc xe vào đúng chỗ theo màu, theo loại xe và theo số.">
+<link rel="icon" href="../../icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap">
+<style>
+  /* Same flat idiom as the site: 3px ink border, hard offset shadow, no blur.
+     The scene is an illustration, so it keeps one palette in both themes. */
+  :root {
+    --ink:     #3A2C23;
+    --card:    #FFFDF7;
+    --grass:   #8CCB5E;
+    --grass-2: #7BBE4E;
+    --asphalt: #5E636B;
+    --road:    #4A4E55;
+    --lemon:   #FFD645;
+    --coral:   #E0523F;
+    --cw: 90px;   /* car width, set from JS to fit the screen */
+    --gap: 10px;
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  body {
+    background:
+      radial-gradient(circle at 12% 18%, var(--grass-2) 0 14px, transparent 15px),
+      radial-gradient(circle at 88% 72%, var(--grass-2) 0 18px, transparent 19px),
+      radial-gradient(circle at 70% 10%, var(--grass-2) 0 10px, transparent 11px),
+      var(--grass);
+    color: var(--ink);
+    font-family: "Baloo 2", ui-rounded, "Nunito", system-ui, -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* ---------- header ---------- */
+
+  header {
+    height: 64px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 14px;
+    position: relative;
+    z-index: 60;
+  }
+
+  .round {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 3px solid var(--ink);
+    background: var(--card);
+    box-shadow: 3px 3px 0 rgba(58, 44, 35, .35);
+    display: grid;
+    place-items: center;
+    color: var(--ink);
+    cursor: pointer;
+    padding: 0;
+    text-decoration: none;
+  }
+  .round:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgba(58, 44, 35, .35); }
+  .round svg { width: 24px; height: 24px; }
+
+  .chip {
+    background: var(--card);
+    border: 3px solid var(--ink);
+    border-radius: 999px;
+    box-shadow: 3px 3px 0 rgba(58, 44, 35, .35);
+    padding: 2px 18px 0;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 38px;
+    white-space: nowrap;
+  }
+
+  /* ---------- scene ---------- */
+
+  main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+    padding: 0 14px 16px;
+  }
+
+  #lot, #road {
+    border: 3px solid var(--ink);
+    border-radius: 22px;
+    box-shadow: 0 6px 0 rgba(58, 44, 35, .25);
+    display: grid;
+    grid-template-columns: repeat(var(--per, 5), auto);
+    justify-content: center;
+    align-items: center;
+    gap: var(--gap);
+    position: relative;
+  }
+
+  #lot {
+    background: var(--asphalt);
+    padding: 18px 14px;
+  }
+
+  #road {
+    background: var(--road);
+    justify-content: space-evenly;
+    row-gap: 22px;
+    padding: 22px 10px;
+  }
+  #road::before {
+    content: "";
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    top: 50%;
+    height: 5px;
+    margin-top: -2px;
+    background: repeating-linear-gradient(90deg, var(--lemon) 0 26px, transparent 26px 48px);
+    border-radius: 3px;
+  }
+
+  .spot {
+    width: calc(var(--cw) * 1.3);
+    height: calc(var(--cw) * 2);
+    flex: none;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 5px solid #F4F1EA;
+    border-bottom-color: transparent;
+    border-radius: 10px 10px 0 0;
+    transition: transform .15s, background-color .15s;
+    cursor: pointer;
+  }
+  .spot .mark {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .spot .mark svg { width: var(--cw); height: calc(var(--cw) * 1.6667); opacity: .33; }
+  .spot .num {
+    font-size: calc(var(--cw) * .95);
+    font-weight: 800;
+    color: #F4F1EA;
+    line-height: 1;
+    padding-top: .12em;
+  }
+  .spot.over { transform: scale(1.06); background-color: rgba(255, 255, 255, .22); }
+  .spot.choose:not(.filled) { animation: breathe 1.1s ease-in-out infinite; }
+  .spot.hint:not(.filled) { animation: hint .5s ease-in-out 6 alternate; }
+  .spot.nope { animation: nope .4s; }
+  .spot.filled { cursor: default; }
+  .spot.filled .mark { opacity: 0; transition: opacity .3s .3s; }
+
+  .car {
+    width: var(--cw);
+    height: calc(var(--cw) * 1.6667);
+    flex: none;
+    position: relative;
+    cursor: grab;
+    touch-action: none;
+    filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .28));
+  }
+  .car svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .car.lift {
+    z-index: 50;
+    cursor: grabbing;
+    filter: drop-shadow(0 14px 6px rgba(0, 0, 0, .3));
+  }
+  .car.sel {
+    z-index: 40;
+    filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 7px var(--lemon)) drop-shadow(0 4px 0 rgba(0, 0, 0, .28));
+  }
+  .car.sel svg { animation: wiggle .35s ease-in-out infinite alternate; }
+  .car.parked { cursor: default; }
+  .car.pop svg { animation: pop .5s ease-out; }
+  .car.party svg { animation: hop .42s ease-in-out infinite alternate; }
+  .car.party .hl { animation: flash .25s steps(1) infinite; }
+
+  .sr { animation: blink .5s steps(1) infinite; }
+  .sb { animation: blink .5s steps(1) infinite; animation-delay: -.25s; }
+
+  @keyframes blink { 50% { opacity: .2; } }
+  @keyframes flash { 50% { fill: #fff; } }
+  @keyframes wiggle { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+  @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  @keyframes hop { from { transform: translateY(0); } to { transform: translateY(-9%); } }
+  @keyframes breathe { 50% { background-color: rgba(255, 255, 255, .18); } }
+  @keyframes hint { from { transform: scale(1); background-color: rgba(255, 214, 69, .15); } to { transform: scale(1.08); background-color: rgba(255, 214, 69, .5); } }
+  @keyframes nope { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+  /* ---------- overlays ---------- */
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    background: rgba(58, 44, 35, .5);
+    padding: 16px;
+  }
+  .overlay[hidden] { display: none; }
+
+  .panel {
+    background: var(--card);
+    border: 3px solid var(--ink);
+    border-radius: 28px;
+    box-shadow: 8px 8px 0 rgba(58, 44, 35, .45);
+    padding: 22px 28px 26px;
+    text-align: center;
+    max-width: 360px;
+    width: 100%;
+  }
+  .panel h1 { font-size: 40px; line-height: 1.1; margin: 0 0 4px; }
+  .panel p { margin: 0 0 14px; font-size: 18px; font-weight: 600; color: #6B594B; }
+  .panel .hero { display: flex; justify-content: center; gap: 10px; margin: 6px 0 18px; }
+  .panel .hero svg { width: 56px; height: 93px; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .2)); }
+  .panel .hero svg:nth-child(2) { transform: translateY(-10px); }
+
+  .big {
+    font: inherit;
+    font-size: 30px;
+    font-weight: 800;
+    color: var(--ink);
+    background: var(--lemon);
+    border: 3px solid var(--ink);
+    border-radius: 999px;
+    box-shadow: 4px 4px 0 var(--ink);
+    padding: 6px 34px 2px;
+    cursor: pointer;
+  }
+  .big:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+
+  #done {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    z-index: 90;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  #done[hidden] { display: none; }
+  #done .big { pointer-events: auto; font-size: 34px; animation: pop .9s ease-in-out infinite; }
+
+  .confetti {
+    position: fixed;
+    top: -20px;
+    z-index: 95;
+    width: 12px;
+    height: 16px;
+    border: 2px solid var(--ink);
+    border-radius: 3px;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .car.party svg, .car.sel svg, #done .big, .spot.choose:not(.filled) { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="round" href="../../" id="home" aria-label="Về trang chính">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M6 10v10h12V10"/></svg>
+  </a>
+  <div class="chip" id="level">Màn 1</div>
+  <button class="round" type="button" id="sound" aria-pressed="true" aria-label="Âm thanh">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="M16 9l6 6M22 9l-6 6" style="display:none"/></svg>
+  </button>
+</header>
+
+<main>
+  <div id="lot" aria-label="Bãi đỗ xe"></div>
+  <div id="road" aria-label="Đường"></div>
+</main>
+
+<div class="overlay" id="start">
+  <div class="panel">
+    <div class="hero" id="hero"></div>
+    <h1 id="t-title">Bãi đỗ xe</h1>
+    <p id="t-sub">Kéo từng chiếc xe vào đúng chỗ đỗ nhé!</p>
+    <button class="big" type="button" id="play">Chơi</button>
+  </div>
+</div>
+
+<div id="done" hidden>
+  <button class="big" type="button" id="next">Tiếp ➜</button>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ================= text ================= */
+
+  var lang = "vi";
+  try { lang = localStorage.getItem("gaoplay-lang") || ""; } catch (e) {}
+  if (lang !== "vi" && lang !== "en") lang = (navigator.language || "vi").slice(0, 2) === "vi" ? "vi" : "en";
+  document.documentElement.lang = lang;
+
+  var NUM_VI = ["không", "một", "hai", "ba", "bốn", "năm", "sáu"];
+  var NUM_EN = ["zero", "one", "two", "three", "four", "five", "six"];
+
+  var T = {
+    vi: {
+      title: "Bãi đỗ xe",
+      sub: "Kéo từng chiếc xe vào đúng chỗ đỗ nhé!",
+      play: "Chơi",
+      level: "Màn",
+      next: "Tiếp ➜",
+      home: "Về trang chính",
+      sound: "Âm thanh",
+      intro: {
+        color: "Đưa xe vào chỗ cùng màu nhé!",
+        type: "Đưa xe vào đúng chỗ của mình nhé!",
+        number: "Đưa xe vào chỗ có cùng số nhé!"
+      },
+      colors: { red: "đỏ", blue: "xanh dương", yellow: "vàng", green: "xanh lá", orange: "cam", purple: "tím", pink: "hồng" },
+      types: { police: "xe cảnh sát", fire: "xe cứu hỏa", ambulance: "xe cứu thương", taxi: "xe taxi", bus: "xe buýt", race: "xe đua" },
+      colorCar: function (c) { return "xe màu " + c; },
+      numberCar: function (n) { return "xe số " + NUM_VI[n]; },
+      praise: ["Đúng rồi!", "Giỏi quá!", "Tuyệt vời!", "Hay quá!"],
+      wrong: "Chưa đúng rồi, thử chỗ khác nhé!",
+      done: "Hoan hô! Xe nào cũng về đúng chỗ rồi!"
+    },
+    en: {
+      title: "Car Park",
+      sub: "Drag every car into its own parking spot!",
+      play: "Play",
+      level: "Level",
+      next: "Next ➜",
+      home: "Back to home",
+      sound: "Sound",
+      intro: {
+        color: "Park each car in the spot of the same colour!",
+        type: "Park each car in its own spot!",
+        number: "Park each car in the spot with the same number!"
+      },
+      colors: { red: "red", blue: "blue", yellow: "yellow", green: "green", orange: "orange", purple: "purple", pink: "pink" },
+      types: { police: "police car", fire: "fire truck", ambulance: "ambulance", taxi: "taxi", bus: "bus", race: "race car" },
+      colorCar: function (c) { return c + " car"; },
+      numberCar: function (n) { return "car number " + NUM_EN[n]; },
+      praise: ["That's right!", "Well done!", "Great job!", "Super!"],
+      wrong: "Oops, try another spot!",
+      done: "Hooray! Every car is parked!"
+    }
+  }[lang];
+
+  /* ================= data ================= */
+
+  var COLORS = [
+    { k: "red",    c: "#E0523F" },
+    { k: "blue",   c: "#2E7BE6" },
+    { k: "yellow", c: "#FFD645" },
+    { k: "green",  c: "#2FA56B" },
+    { k: "orange", c: "#F28C28" },
+    { k: "purple", c: "#8A5CC7" },
+    { k: "pink",   c: "#F07BAE" }
+  ];
+  var TYPES = ["police", "fire", "ambulance", "taxi", "bus", "race"];
+  var SIRENS = { police: 1, fire: 1, ambulance: 1 };
+
+  // Starts with two cars so a two-year-old gets it right away,
+  // then alternates colour / vehicle / number while adding cars.
+  var LEVELS = [
+    { m: "color", n: 2 }, { m: "color", n: 3 }, { m: "type", n: 3 },
+    { m: "color", n: 4 }, { m: "number", n: 3 }, { m: "type", n: 4 },
+    { m: "number", n: 4 }, { m: "color", n: 5 }, { m: "type", n: 5 },
+    { m: "number", n: 5 }
+  ];
+  function spec(i) {
+    if (i < LEVELS.length) return LEVELS[i];
+    var tail = LEVELS.slice(-6);
+    return tail[(i - LEVELS.length) % tail.length];
+  }
+
+  function shuffle(a) {
+    a = a.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  /* ================= drawing ================= */
+
+  var INK = "#3A2C23", GLASS = "#BFE6F7", TIRE = "#2A2522", uid = 0;
+  var BASE = { police: "#FFFFFF", fire: "#E0523F", ambulance: "#FFFFFF", taxi: "#FFD645", bus: "#2FA56B", race: "#F28C28" };
+
+  function carSVG(item) {
+    var k = item.kind, id = "cp" + (++uid);
+    var box = k === "fire" || k === "bus" || k === "ambulance";
+    var body = box ? 'x="6" y="3" width="48" height="94" rx="' + (k === "ambulance" ? 12 : 9) + '"'
+                   : 'x="6" y="4" width="48" height="92" rx="17"';
+    var base = BASE[k] || item.color;
+    var s = ' stroke="' + INK + '" stroke-width="2.5" stroke-linejoin="round"';
+    var clip = "", top = "";
+
+    var lights = '<ellipse class="hl" cx="16" cy="8" rx="6.5" ry="3.4" fill="#FFF3A8"/><ellipse class="hl" cx="44" cy="8" rx="6.5" ry="3.4" fill="#FFF3A8"/>' +
+                 '<rect x="10" y="91" width="10" height="5" fill="#B83A2A"/><rect x="40" y="91" width="10" height="5" fill="#B83A2A"/>';
+    var cabin = function (roof) {
+      return '<path d="M13 40 L15.5 27 Q30 23 44.5 27 L47 40 Q30 36.5 13 40Z" fill="' + GLASS + '"' + s + '/>' +
+             '<rect x="13" y="42" width="34" height="27" rx="5" fill="' + roof + '"' + s + '/>' +
+             '<rect x="16.5" y="45" width="27" height="5" rx="2.5" fill="#fff" opacity=".35"/>' +
+             '<path d="M14 71 Q30 68.5 46 71 L44 81 Q30 83.5 16 81Z" fill="' + GLASS + '"' + s + '/>';
+    };
+    var bar = function (y) {
+      return '<rect class="sr" x="15" y="' + y + '" width="15" height="8" rx="2" fill="#E0523F"' + s + '/>' +
+             '<rect class="sb" x="30" y="' + y + '" width="15" height="8" rx="2" fill="#2E7BE6"' + s + '/>';
+    };
+
+    switch (k) {
+      case "police":
+        clip = '<rect x="0" y="0" width="60" height="24" fill="#23408E"/><rect x="0" y="84" width="60" height="16" fill="#23408E"/>' + lights;
+        top = cabin("#FFFFFF") + bar(51);
+        break;
+      case "taxi":
+        clip = lights;
+        for (var i = 0; i < 6; i++) clip += '<rect x="' + (6 + i * 8) + '" y="' + (i % 2 ? 84 : 88) + '" width="8" height="4" fill="' + INK + '"/>';
+        top = cabin(base) + '<rect x="18" y="49" width="24" height="11" rx="2" fill="#fff"' + s + '/>' +
+              '<text x="30" y="57.6" font-size="7.5" font-weight="800" text-anchor="middle" fill="' + INK + '" font-family="Baloo 2,Nunito,sans-serif">TAXI</text>';
+        break;
+      case "race":
+        clip = '<rect x="23" y="0" width="5" height="100" fill="#fff"/><rect x="32" y="0" width="5" height="100" fill="#fff"/>' + lights;
+        top = cabin(base) + '<rect x="23" y="42" width="5" height="27" fill="#fff"/><rect x="32" y="42" width="5" height="27" fill="#fff"/>' +
+              '<rect x="3" y="89" width="54" height="7" rx="2" fill="' + INK + '"/>';
+        break;
+      case "fire":
+        clip = lights;
+        top = '<rect x="11" y="10" width="38" height="12" rx="4" fill="' + GLASS + '"' + s + '/>' + bar(25);
+        top += '<rect x="16" y="37" width="5" height="55" rx="1" fill="#DADADA"' + s + '/><rect x="39" y="37" width="5" height="55" rx="1" fill="#DADADA"' + s + '/>';
+        for (var r = 42; r <= 86; r += 8) top += '<rect x="21" y="' + r + '" width="18" height="3" fill="#DADADA" stroke="' + INK + '" stroke-width="1.2"/>';
+        break;
+      case "ambulance":
+        clip = '<rect x="0" y="0" width="11" height="100" fill="#E0523F"/><rect x="49" y="0" width="11" height="100" fill="#E0523F"/>' + lights;
+        top = '<rect x="12" y="10" width="36" height="12" rx="4" fill="' + GLASS + '"' + s + '/>' + bar(25) +
+              '<rect x="25" y="46" width="10" height="30" rx="1.5" fill="#E0523F"/><rect x="15" y="56" width="30" height="10" rx="1.5" fill="#E0523F"/>';
+        break;
+      case "bus":
+        clip = lights;
+        top = '<rect x="10" y="7" width="40" height="12" rx="4" fill="' + GLASS + '"' + s + '/>' +
+              '<rect x="11" y="22" width="38" height="70" rx="5" fill="#6FD39E"' + s + '/>' +
+              '<rect x="20" y="32" width="20" height="13" rx="2" fill="#D8F3E4"' + s + '/>' +
+              '<rect x="20" y="66" width="20" height="13" rx="2" fill="#D8F3E4"' + s + '/>';
+        break;
+      default:
+        clip = lights;
+        top = cabin(base);
+        if (item.num) {
+          top += '<circle cx="30" cy="55.5" r="11.5" fill="#fff"' + s + '/>' +
+                 '<text x="30" y="62" font-size="18" font-weight="800" text-anchor="middle" fill="' + INK + '" font-family="Baloo 2,Nunito,sans-serif">' + item.num + '</text>';
+        }
+    }
+
+    var mirrors = box ? "" : '<ellipse cx="4.5" cy="33" rx="3.5" ry="2.4" fill="' + base + '"' + s + '/><ellipse cx="55.5" cy="33" rx="3.5" ry="2.4" fill="' + base + '"' + s + '/>';
+    var wy = box ? [10, 70] : [15, 66], wheels = "";
+    wy.forEach(function (y) {
+      wheels += '<rect x="1.5" y="' + y + '" width="9" height="18" rx="3" fill="' + TIRE + '"/><rect x="49.5" y="' + y + '" width="9" height="18" rx="3" fill="' + TIRE + '"/>';
+    });
+
+    return '<svg viewBox="0 0 60 100" aria-hidden="true"><defs><clipPath id="' + id + '"><rect ' + body + '/></clipPath></defs>' +
+      wheels + mirrors + '<rect ' + body + ' fill="' + base + '"/>' +
+      '<g clip-path="url(#' + id + ')">' + clip + '</g>' +
+      '<rect ' + body + ' fill="none" stroke="' + INK + '" stroke-width="3"/>' + top + '</svg>';
+  }
+
+  /* ================= sound ================= */
+
+  var soundOn = true, ac = null;
+  try { soundOn = localStorage.getItem("gaoplay-parking-sound") !== "off"; } catch (e) {}
+
+  function audio() {
+    if (!ac) {
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; }
+    }
+    if (ac && ac.state === "suspended") ac.resume();
+    return ac;
+  }
+
+  function tone(f, at, dur, type, vol, fEnd) {
+    var a = audio();
+    if (!a || !soundOn) return;
+    var t = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(f, t);
+    if (fEnd) o.frequency.exponentialRampToValueAtTime(fEnd, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(a.destination);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  var sfx = {
+    honk: function () { [0, 0.2].forEach(function (d) { tone(370, d, 0.14, "square", 0.06); tone(466, d, 0.14, "square", 0.05); }); },
+    vroom: function () { tone(70, 0, 0.7, "sawtooth", 0.07, 200); },
+    siren: function () { for (var i = 0; i < 4; i++) tone(i % 2 ? 660 : 880, i * 0.22, 0.22, "triangle", 0.1); },
+    ding: function () { [523, 659, 784].forEach(function (f, i) { tone(f, i * 0.09, 0.3, "sine", 0.15); }); },
+    oops: function () { tone(330, 0, 0.3, "sine", 0.14, 200); },
+    fanfare: function () {
+      [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * 0.13, 0.25, "triangle", 0.14); });
+      [523, 659, 784, 1047].forEach(function (f) { tone(f, 0.6, 0.7, "sine", 0.08); });
+    }
+  };
+
+  var voice = null;
+  function pickVoice() {
+    if (!window.speechSynthesis) return;
+    var vs = speechSynthesis.getVoices();
+    voice = vs.filter(function (v) { return v.lang.toLowerCase().indexOf(lang) === 0; })[0] || null;
+  }
+  if (window.speechSynthesis) {
+    pickVoice();
+    speechSynthesis.onvoiceschanged = pickVoice;
+  }
+
+  // Only speak with a voice for the child's language; an English voice
+  // mangling Vietnamese is worse than silence.
+  function say(text, delay) {
+    if (!soundOn || !voice) return;
+    setTimeout(function () {
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.voice = voice;
+      u.lang = voice.lang;
+      u.rate = 0.95;
+      u.pitch = 1.15;
+      speechSynthesis.speak(u);
+    }, delay || 0);
+  }
+
+  /* ================= game ================= */
+
+  var lot = document.getElementById("lot");
+  var road = document.getElementById("road");
+  var levelChip = document.getElementById("level");
+  var doneBox = document.getElementById("done");
+
+  var level = 0, current = null, selected = null, drag = null;
+  try { level = parseInt(localStorage.getItem("gaoplay-parking-level"), 10) || 0; } catch (e) {}
+
+  function nameOf(item) {
+    if (current.m === "color") return T.colorCar(T.colors[item.key]);
+    if (current.m === "number") return T.numberCar(item.num);
+    return T.types[item.key];
+  }
+
+  // Pick one or two rows, whichever gives the bigger cars; a portrait
+  // phone with five cars is much friendlier as 3 + 2.
+  function fit() {
+    var n = current ? current.n : 3;
+    var W = main.clientWidth - 28, H = main.clientHeight;
+    var gap = Math.max(6, Math.min(14, W / 50)), best = 0, per = n;
+    for (var rows = 1; rows <= 2; rows++) {
+      var cols = Math.ceil(n / rows);
+      if (rows > 1 && cols === n) break;
+      var byW = (W - 34 - (cols - 1) * gap) / (1.3 * cols);
+      var byH = (H - 16 - 16 - 42 - 50 - (rows - 1) * (gap + 22)) / (rows * (2 + 1.6667));
+      var cw = Math.min(130, byW, byH);
+      if (cw > best * 1.08) { best = cw; per = cols; }
+    }
+    var st = document.documentElement.style;
+    st.setProperty("--cw", Math.max(34, best) + "px");
+    st.setProperty("--gap", gap + "px");
+    st.setProperty("--per", per);
+  }
+  var main = document.querySelector("main");
+  window.addEventListener("resize", fit);
+
+  function build() {
+    current = spec(level);
+    var n = current.n, items;
+    if (current.m === "color") {
+      items = shuffle(COLORS).slice(0, n).map(function (c) { return { key: c.k, color: c.c, kind: "sedan" }; });
+    } else if (current.m === "type") {
+      items = shuffle(TYPES).slice(0, n).map(function (t) { return { key: t, kind: t }; });
+    } else {
+      var cs = shuffle(COLORS);
+      items = [];
+      for (var i = 1; i <= n; i++) items.push({ key: "n" + i, num: i, color: cs[i - 1].c, kind: "sedan" });
+    }
+
+    // Numbers go in counting order; everything else is shuffled.
+    var spotOrder = current.m === "number" ? items : shuffle(items);
+    var carOrder = shuffle(items);
+    for (var tries = 0; tries < 8 && n > 1 && carOrder.every(function (it, i) { return it === spotOrder[i]; }); tries++) carOrder = shuffle(items);
+
+    levelChip.textContent = T.level + " " + (level + 1);
+    lot.innerHTML = "";
+    road.innerHTML = "";
+    selected = null;
+    fit();
+
+    spotOrder.forEach(function (item) {
+      var spot = document.createElement("div");
+      spot.className = "spot";
+      spot.dataset.key = item.key;
+      var mark = document.createElement("div");
+      mark.className = "mark";
+      if (current.m === "number") {
+        mark.innerHTML = '<span class="num">' + item.num + "</span>";
+      } else {
+        mark.innerHTML = carSVG(item);
+      }
+      if (current.m === "color") {
+        spot.style.borderTopColor = spot.style.borderLeftColor = spot.style.borderRightColor = item.color;
+        spot.style.backgroundColor = hexA(item.color, 0.3);
+      }
+      spot.appendChild(mark);
+      lot.appendChild(spot);
+    });
+
+    var W = window.innerWidth;
+    carOrder.forEach(function (item, i) {
+      var car = document.createElement("div");
+      car.className = "car";
+      car.dataset.key = item.key;
+      car.innerHTML = carSVG(item);
+      car._item = item;
+      car._wrong = 0;
+      road.appendChild(car);
+      // Drive in from the left, then turn nose-up toward the lot.
+      car.animate([
+        { transform: "translateX(" + (-W) + "px) rotate(90deg)" },
+        { transform: "translateX(0) rotate(90deg)", offset: 0.75 },
+        { transform: "none" }
+      ], { duration: 1000, delay: i * 160, easing: "ease-out", fill: "backwards" });
+    });
+    sfx.vroom();
+    say(T.intro[current.m], 400);
+  }
+
+  function hexA(hex, a) {
+    var n = parseInt(hex.slice(1), 16);
+    return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+  }
+
+  function spots() { return Array.prototype.slice.call(lot.querySelectorAll(".spot")); }
+
+  function spotAt(x, y) {
+    var hit = null;
+    spots().forEach(function (s) {
+      if (s.classList.contains("filled")) return;
+      var r = s.getBoundingClientRect(), pad = 14;
+      if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad) hit = s;
+    });
+    return hit;
+  }
+
+  function center(el) {
+    var r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  function clearOver() { spots().forEach(function (s) { s.classList.remove("over"); }); }
+
+  function select(car) {
+    if (selected) selected.classList.remove("sel");
+    if (selected === car) {
+      selected = null;
+      spots().forEach(function (s) { s.classList.remove("choose"); });
+      return;
+    }
+    selected = car;
+    car.classList.add("sel");
+    spots().forEach(function (s) { s.classList.add("choose"); });
+    sfx.honk();
+    say(nameOf(car._item));
+  }
+
+  function deselect() {
+    if (selected) selected.classList.remove("sel");
+    selected = null;
+    spots().forEach(function (s) { s.classList.remove("choose"); });
+  }
+
+  function tryPark(car, spot, how) {
+    if (spot.dataset.key === car.dataset.key && !spot.classList.contains("filled")) {
+      park(car, spot, how);
+      return;
+    }
+    sfx.oops();
+    say(T.wrong);
+    spot.classList.remove("nope");
+    void spot.offsetWidth;
+    spot.classList.add("nope");
+    goBack(car);
+    car._wrong++;
+    if (car._wrong >= 2) {
+      var right = lot.querySelector('.spot[data-key="' + car.dataset.key + '"]');
+      if (right) {
+        right.classList.remove("hint");
+        void right.offsetWidth;
+        right.classList.add("hint");
+      }
+    }
+  }
+
+  function goBack(car) {
+    var from = car.style.transform;
+    car.classList.remove("lift");
+    car.style.transform = "";
+    if (from) car.animate([{ transform: from }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.3,1.4,.5,1)" });
+  }
+
+  function park(car, spot, how) {
+    deselect();
+    spot.classList.add("filled");
+    spot.classList.remove("hint", "over");
+    car.classList.add("parked");
+    car.classList.remove("lift", "sel");
+
+    var a = center(car);
+    var lifted = how === "drag";
+    car.style.transform = "";
+    spot.appendChild(car);
+    var b = center(car);
+    var dx = a.x - b.x, dy = a.y - b.y, anim;
+
+    if (lifted) {
+      anim = car.animate([
+        { transform: "translate(" + dx + "px," + dy + "px) scale(1.12)" },
+        { transform: "none" }
+      ], { duration: 420, easing: "cubic-bezier(.2,.9,.3,1.15)" });
+    } else {
+      // Tap-to-drive: head toward the spot, then straighten up in it.
+      var ang = Math.atan2(-dx, dy) * 180 / Math.PI;
+      anim = car.animate([
+        { transform: "translate(" + dx + "px," + dy + "px) rotate(0deg)" },
+        { transform: "translate(" + dx * 0.5 + "px," + dy * 0.5 + "px) rotate(" + ang * 0.7 + "deg)" },
+        { transform: "none" }
+      ], { duration: 950, easing: "ease-in-out" });
+      sfx.vroom();
+    }
+
+    anim.onfinish = function () {
+      car.classList.add("pop");
+      if (SIRENS[car._item.kind]) sfx.siren(); else sfx.honk();
+      sfx.ding();
+      var left = spots().filter(function (s) { return !s.classList.contains("filled"); }).length;
+      if (left === 0) {
+        setTimeout(celebrate, 700);
+      } else {
+        say(nameOf(car._item) + ". " + T.praise[Math.floor(Math.random() * T.praise.length)]);
+      }
+    };
+  }
+
+  function celebrate() {
+    sfx.fanfare();
+    say(T.done);
+    lot.querySelectorAll(".car").forEach(function (c, i) {
+      setTimeout(function () { c.classList.remove("pop"); c.classList.add("party"); }, i * 90);
+    });
+    confetti();
+    level++;
+    try { localStorage.setItem("gaoplay-parking-level", String(level)); } catch (e) {}
+    setTimeout(function () { doneBox.hidden = false; }, 900);
+  }
+
+  function confetti() {
+    var colors = COLORS.map(function (c) { return c.c; });
+    for (var i = 0; i < 46; i++) {
+      var p = document.createElement("div");
+      p.className = "confetti";
+      p.style.left = Math.random() * 100 + "vw";
+      p.style.background = colors[i % colors.length];
+      document.body.appendChild(p);
+      var drift = (Math.random() - 0.5) * 200;
+      p.animate([
+        { transform: "translate(0,0) rotate(0deg)" },
+        { transform: "translate(" + drift + "px," + (window.innerHeight + 60) + "px) rotate(" + (Math.random() * 720 - 360) + "deg)" }
+      ], { duration: 1800 + Math.random() * 1600, delay: Math.random() * 500, easing: "cubic-bezier(.3,.1,.7,1)" })
+        .onfinish = (function (el) { return function () { el.remove(); }; })(p);
+    }
+  }
+
+  function nextLevel() {
+    doneBox.hidden = true;
+    sfx.vroom();
+    var cars = lot.querySelectorAll(".car"), H = window.innerHeight, last = null;
+    cars.forEach(function (c, i) {
+      c.classList.remove("party");
+      last = c.animate([{ transform: "none" }, { transform: "translateY(" + (-H) + "px)" }],
+        { duration: 800, delay: i * 120, easing: "ease-in", fill: "forwards" });
+    });
+    if (last) last.onfinish = build; else build();
+  }
+
+  /* ---------- input ---------- */
+
+  road.addEventListener("pointerdown", function (e) {
+    var car = e.target.closest(".car");
+    if (!car || car.classList.contains("parked") || drag) return;
+    e.preventDefault();
+    audio();
+    try { car.setPointerCapture(e.pointerId); } catch (err) {}
+    drag = { car: car, id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false };
+  });
+
+  window.addEventListener("pointermove", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.moved && Math.hypot(dx, dy) < 10) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      deselect();
+      drag.car.classList.add("lift");
+    }
+    var tilt = Math.max(-12, Math.min(12, dx * 0.04));
+    drag.car.style.transform = "translate(" + dx + "px," + dy + "px) scale(1.12) rotate(" + tilt + "deg)";
+    clearOver();
+    var s = spotAt(e.clientX, e.clientY);
+    if (s) s.classList.add("over");
+  });
+
+  function endDrag(e, cancelled) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var d = drag;
+    drag = null;
+    clearOver();
+    if (!d.moved) {
+      if (!cancelled) select(d.car);
+      return;
+    }
+    var s = cancelled ? null : spotAt(e.clientX, e.clientY);
+    if (s) tryPark(d.car, s, "drag");
+    else goBack(d.car);
+  }
+  window.addEventListener("pointerup", function (e) { endDrag(e, false); });
+  window.addEventListener("pointercancel", function (e) { endDrag(e, true); });
+
+  lot.addEventListener("click", function (e) {
+    var spot = e.target.closest(".spot");
+    if (!spot || !selected || spot.classList.contains("filled")) return;
+    tryPark(selected, spot, "drive");
+  });
+
+  /* ---------- chrome ---------- */
+
+  var soundBtn = document.getElementById("sound");
+  function paintSound() {
+    soundBtn.setAttribute("aria-pressed", String(soundOn));
+    soundBtn.querySelector(".wave").style.display = soundOn ? "" : "none";
+    soundBtn.querySelector(".mute").style.display = soundOn ? "none" : "";
+  }
+  soundBtn.addEventListener("click", function () {
+    soundOn = !soundOn;
+    if (!soundOn && window.speechSynthesis) speechSynthesis.cancel();
+    try { localStorage.setItem("gaoplay-parking-sound", soundOn ? "on" : "off"); } catch (e) {}
+    paintSound();
+  levelChip.textContent = T.level + " " + (level + 1);
+    if (soundOn) sfx.honk();
+  });
+  paintSound();
+
+  document.getElementById("t-title").textContent = T.title;
+  document.getElementById("t-sub").textContent = T.sub;
+  document.getElementById("play").textContent = T.play;
+  document.getElementById("next").textContent = T.next;
+  document.getElementById("home").setAttribute("aria-label", T.home);
+  soundBtn.setAttribute("aria-label", T.sound);
+  document.title = T.title + " — Gạo Play";
+  lot.setAttribute("aria-label", T.title);
+  document.getElementById("hero").innerHTML =
+    carSVG({ kind: "police" }) + carSVG({ kind: "fire" }) + carSVG({ kind: "sedan", color: "#2E7BE6" });
+
+  document.getElementById("play").addEventListener("click", function () {
+    audio();
+    sfx.honk();
+    document.getElementById("start").hidden = true;
+    build();
+  });
+  document.getElementById("next").addEventListener("click", nextLevel);
+})();
+</script>
+</body>
+</html>
